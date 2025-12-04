@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日語全能練習站：五十音與 JLPT</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --secondary: #f5f7fa;
+            --accent: #ff6b6b;
+            --text: #333;
+        }
+
+        body {
+            font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+            margin: 0;
+            padding: 0;
+            background: var(--secondary);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            background: var(--primary);
+            color: white;
+            width: 100%;
+            padding: 1rem 0;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        nav {
+            margin: 20px 0;
+        }
+
+        nav button {
+            padding: 10px 20px;
+            margin: 0 5px;
+            border: none;
+            background: white;
+            cursor: pointer;
+            border-radius: 20px;
+            font-weight: bold;
+            transition: 0.3s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        nav button.active {
+            background: var(--text);
+            color: white;
+        }
+
+        main {
+            width: 90%;
+            max-width: 800px;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+
+        /* --- 五十音樣式 --- */
+        .kana-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .kana-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .kana-char {
+            aspect-ratio: 1;
+            background: var(--secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .kana-char:hover, .kana-char.selected {
+            background: var(--primary);
+            color: white;
+        }
+
+        .practice-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            padding: 20px;
+            background: #f0f0f0;
+            border-radius: 10px;
+        }
+
+        canvas {
+            background: white;
+            border: 2px solid #ccc;
+            border-radius: 10px;
+            cursor: crosshair;
+            touch-action: none; /* 防止手機滑動 */
+        }
+
+        .canvas-bg-text {
+            position: absolute;
+            font-size: 200px;
+            color: rgba(0,0,0,0.1);
+            pointer-events: none;
+            user-select: none;
+            font-family: serif;
+        }
+
+        /* --- JLPT 樣式 --- */
+        .jlpt-selector {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .level-btn {
+            padding: 8px 16px;
+            border: 1px solid var(--primary);
+            background: white;
+            color: var(--primary);
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .level-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        .quiz-card {
+            text-align: center;
+        }
+
+        .question-text {
+            font-size: 1.5rem;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .option-btn {
+            padding: 15px;
+            background: var(--secondary);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: 0.2s;
+        }
+
+        .option-btn:hover {
+            background: #e1e4e8;
+        }
+
+        .feedback {
+            margin-top: 15px;
+            font-weight: bold;
+            height: 24px;
+        }
+
+        .correct { color: green; }
+        .wrong { color: var(--accent); }
+
+        .btn-action {
+            padding: 10px 20px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        
+        .btn-clear {
+            background: var(--accent);
+        }
+
+        .hidden { display: none; }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>日語全能練習站</h1>
+</header>
+
+<nav>
+    <button onclick="switchTab('kana')" class="active" id="btn-kana">五十音手寫 & 發音</button>
+    <button onclick="switchTab('jlpt')" id="btn-jlpt">JLPT 單字文法挑戰</button>
+</nav>
+
+<main id="kana-section">
+    <div class="kana-controls">
+        <button class="btn-action" onclick="loadKana('hiragana')">平假名 (あ)</button>
+        <button class="btn-action" onclick="loadKana('katakana')">片假名 (ア)</button>
+    </div>
+
+    <div class="practice-area">
+        <h2 id="current-char-display">請選擇一個假名</h2>
+        <div style="position: relative; width: 300px; height: 300px;">
+            <div id="canvas-bg" class="canvas-bg-text" style="top: 50%; left: 50%; transform: translate(-50%, -50%);"></div>
+            <canvas id="writeCanvas" width="300" height="300"></canvas>
+        </div>
+        <div>
+            <button class="btn-action" onclick="speakChar()">🔊 聽發音</button>
+            <button class="btn-action btn-clear" onclick="clearCanvas()">🗑️ 清除重寫</button>
+        </div>
+    </div>
+
+    <div class="kana-grid" id="kana-grid">
+        </div>
+</main>
+
+<main id="jlpt-section" class="hidden">
+    <div class="jlpt-selector" id="level-selector">
+        </div>
+
+    <div class="quiz-card" id="quiz-container">
+        <div class="question-info">級別: <span id="q-level">N5</span> | 類型: <span id="q-type">單字</span></div>
+        <div class="question-text" id="question-text">按下「開始練習」</div>
+        <div class="options-grid" id="options-area">
+            </div>
+        <div class="feedback" id="feedback-text"></div>
+        <br>
+        <button class="btn-action" onclick="nextQuestion()">下一題 / 開始</button>
+    </div>
+</main>
+
+<script>
+    /* =========================================
+       1. 資料庫 (可自行擴充)
+       ========================================= */
+    
+    const hiragana = [
+        'あ','い','う','え','お',
+        'か','き','く','け','こ',
+        'さ','し','す','せ','そ',
+        'た','ち','つ','て','と',
+        'な','に','ぬ','ね','の',
+        'は','ひ','ふ','へ','ほ',
+        'ま','み','む','め','も',
+        'や','','ゆ','','よ',
+        'ら','り','る','れ','ろ',
+        'わ','','','','を',
+        'ん','','','',''
+    ];
+
+    const katakana = [
+        'ア','イ','ウ','エ','オ',
+        'カ','キ','ク','ケ','コ',
+        'サ','シ','ス','セ','ソ',
+        'タ','チ','ツ','テ','ト',
+        'ナ','ニ','ヌ','ネ','ノ',
+        'ハ','ヒ','フ','ヘ','ホ',
+        'マ','ミ','ム','メ','モ',
+        'ヤ','','ユ','','ヨ',
+        'ラ','リ','ル','レ','ロ',
+        'ワ','','','','ヲ',
+        'ン','','','',''
+    ];
+
+    // 簡易 JLPT 資料庫 (實際應用可將此擴充為 JSON 檔案)
+    const jlptData = {
+        N5: [
+            { type: '單字', q: '猫', options: ['ねこ', 'いぬ', 'とり', 'うま'], ans: 0 },
+            { type: '單字', q: '學校', options: ['こうこう', 'がっこう', 'きょうしつ', 'としょかん'], ans: 1 },
+            { type: '文法', q: '私は学生___。', options: ['です', 'ます', 'ある', 'いる'], ans: 0 }
+        ],
+        N4: [
+            { type: '單字', q: '住所', options: ['じゅうしょ', 'ばしょ', 'ところ', 'じゅしょ'], ans: 0 },
+            { type: '文法', q: '雨が ___ そうです。', options: ['ふり', 'ふる', 'ふれ', 'ふろ'], ans: 0 } // masu-stem + sou
+        ],
+        N3: [
+            { type: '單字', q: '優勝', options: ['ゆしょう', 'ゆうしょ', 'ゆうしょう', 'ゆしょ'], ans: 2 },
+            { type: '文法', q: '彼にお金を貸す ___ 、捨てたほうがましだ。', options: ['くらいなら', 'ものの', 'ことだし', 'ばかりか'], ans: 0 }
+        ],
+        N2: [
+            { type: '單字', q: '承る', options: ['うけたまわる', 'うけもつ', 'うけとる', 'うけいれる'], ans: 0 },
+            { type: '文法', q: '努力した ___ 、合格できた。', options: ['かいがあって', 'あげく', '反面', 'ものなら'], ans: 0 }
+        ],
+        N1: [
+            { type: '單字', q: '潔い', options: ['いさぎよい', 'きよい', 'こころよい', 'するどい'], ans: 0 },
+            { type: '文法', q: 'その感動ときたら、言葉では言い ___ ものがあった。', options: ['つくせない', 'きれない', 'かねない', 'ざるをえない'], ans: 0 }
+        ]
+    };
+
+    /* =========================================
+       2. 全域變數與初始化
+       ========================================= */
+    let currentChar = '';
+    let currentLevel = 'N5';
+    let isPainting = false;
+    
+    // Canvas 設定
+    const canvas = document.getElementById('writeCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // 初始化
+    window.onload = function() {
+        loadKana('hiragana');
+        initJlptButtons();
+        setupCanvas();
+    };
+
+    function switchTab(tab) {
+        document.getElementById('kana-section').classList.add('hidden');
+        document.getElementById('jlpt-section').classList.add('hidden');
+        document.getElementById('btn-kana').classList.remove('active');
+        document.getElementById('btn-jlpt').classList.remove('active');
+
+        document.getElementById(`${tab}-section`).classList.remove('hidden');
+        document.getElementById(`btn-${tab}`).classList.add('active');
+    }
+
+    /* =========================================
+       3. 五十音功能
+       ========================================= */
+    function loadKana(type) {
+        const grid = document.getElementById('kana-grid');
+        grid.innerHTML = '';
+        const data = type === 'hiragana' ? hiragana : katakana;
+
+        data.forEach(char => {
+            const div = document.createElement('div');
+            div.className = 'kana-char';
+            if (char !== '') {
+                div.textContent = char;
+                div.onclick = () => selectChar(char, div);
+            } else {
+                div.style.background = 'transparent';
+                div.style.cursor = 'default';
+            }
+            grid.appendChild(div);
+        });
+
+        // 預設選第一個
+        const firstChar = document.querySelector('.kana-char');
+        if(firstChar && firstChar.textContent) selectChar(firstChar.textContent, firstChar);
+    }
+
+    function selectChar(char, element) {
+        currentChar = char;
+        document.getElementById('current-char-display').textContent = `目前練習：${char}`;
+        document.getElementById('canvas-bg').textContent = char;
+        
+        // UI Highlight
+        document.querySelectorAll('.kana-char').forEach(el => el.classList.remove('selected'));
+        if(element) element.classList.add('selected');
+
+        clearCanvas();
+        speakChar(); // 選中時自動發音一次
+    }
+
+    function speakChar() {
+        if (!currentChar) return;
+        const utterance = new SpeechSynthesisUtterance(currentChar);
+        utterance.lang = 'ja-JP';
+        utterance.rate = 0.8; // 稍微放慢
+        window.speechSynthesis.speak(utterance);
+    }
+
+    /* =========================================
+       4. Canvas 手寫功能
+       ========================================= */
+    function setupCanvas() {
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#333';
+
+        // 滑鼠事件
+        canvas.addEventListener('mousedown', startPaint);
+        canvas.addEventListener('mouseup', stopPaint);
+        canvas.addEventListener('mousemove', paint);
+        canvas.addEventListener('mouseleave', stopPaint);
+
+        // 觸控事件 (手機支援)
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault(); // 防止滾動
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent("mousedown", {
+                clientX: touch.clientX,
+                clientY: touch.clientY
+            });
+            canvas.dispatchEvent(mouseEvent);
+        }, {passive: false});
+
+        canvas.addEventListener('touchend', () => {
+            const mouseEvent = new MouseEvent("mouseup", {});
+            canvas.dispatchEvent(mouseEvent);
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent("mousemove", {
+                clientX: touch.clientX,
+                clientY: touch.clientY
+            });
+            canvas.dispatchEvent(mouseEvent);
+        }, {passive: false});
+    }
+
+    function startPaint(e) {
+        isPainting = true;
+        paint(e); // 點擊當下就畫一點
+    }
+
+    function stopPaint() {
+        isPainting = false;
+        ctx.beginPath();
+    }
+
+    function paint(e) {
+        if (!isPainting) return;
+        
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+    }
+
+    function clearCanvas() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.beginPath();
+    }
+
+    /* =========================================
+       5. JLPT 測驗功能
+       ========================================= */
+    function initJlptButtons() {
+        const container = document.getElementById('level-selector');
+        ['N5', 'N4', 'N3', 'N2', 'N1'].forEach(level => {
+            const btn = document.createElement('button');
+            btn.textContent = level;
+            btn.className = 'level-btn';
+            if(level === 'N5') btn.classList.add('active');
+            btn.onclick = () => setLevel(level, btn);
+            container.appendChild(btn);
+        });
+    }
+
+    function setLevel(level, btn) {
+        currentLevel = level;
+        document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('q-level').textContent = level;
+        nextQuestion(); // 切換等級直接出題
+    }
+
+    function nextQuestion() {
+        // 清空回饋
+        document.getElementById('feedback-text').textContent = '';
+        document.getElementById('feedback-text').className = 'feedback';
+        
+        // 隨機選題
+        const pool = jlptData[currentLevel];
+        if(!pool) return;
+        
+        const randomIdx = Math.floor(Math.random() * pool.length);
+        const qData = pool[randomIdx];
+
+        // 渲染題目
+        document.getElementById('q-type').textContent = qData.type;
+        document.getElementById('question-text').textContent = qData.q;
+        
+        const optionsArea = document.getElementById('options-area');
+        optionsArea.innerHTML = '';
+
+        qData.options.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.textContent = opt;
+            btn.onclick = () => checkAnswer(idx, qData.ans, btn);
+            optionsArea.appendChild(btn);
+        });
+    }
+
+    function checkAnswer(selectedIdx, correctIdx, btnElement) {
+        const feedback = document.getElementById('feedback-text');
+        
+        // 鎖定所有按鈕防止重複點擊
+        const allBtns = document.querySelectorAll('.option-btn');
+        allBtns.forEach(b => b.disabled = true);
+
+        if (selectedIdx === correctIdx) {
+            feedback.textContent = '⭕ 正解！太棒了！';
+            feedback.classList.add('correct');
+            btnElement.style.background = '#d4edda';
+            btnElement.style.border = '2px solid green';
+        } else {
+            feedback.textContent = '❌ 殘念... 再試試看！';
+            feedback.classList.add('wrong');
+            btnElement.style.background = '#f8d7da';
+            // 標示正確答案
+            allBtns[correctIdx].style.background = '#d4edda';
+            allBtns[correctIdx].style.fontWeight = 'bold';
+        }
+    }
+</script>
+
+</body>
+</html>
